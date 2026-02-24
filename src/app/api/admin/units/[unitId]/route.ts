@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { docRef, docToObj, getDoc, updateDoc, serverTimestamp } from "@/lib/db";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ unitId: string }> }
 ) {
   const { unitId } = await params;
-  const unit = await db.unit.findUnique({ where: { id: unitId } });
-  if (!unit) {
+  const unitSnap = await getDoc(docRef("units", unitId));
+  if (!unitSnap.exists()) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-  return NextResponse.json(unit);
+  return NextResponse.json(docToObj(unitSnap));
 }
 
 export async function PATCH(
@@ -19,9 +19,10 @@ export async function PATCH(
 ) {
   const { unitId } = await params;
   const body = await request.json();
-  const unit = await db.unit.update({
-    where: { id: unitId },
-    data: body,
+  await updateDoc(docRef("units", unitId), {
+    ...body,
+    updatedAt: serverTimestamp(),
   });
-  return NextResponse.json(unit);
+  const unitSnap = await getDoc(docRef("units", unitId));
+  return NextResponse.json(docToObj(unitSnap));
 }

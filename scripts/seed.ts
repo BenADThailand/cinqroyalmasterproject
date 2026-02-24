@@ -1,9 +1,42 @@
-import { PrismaClient } from "@prisma/client";
+import { initializeApp } from "firebase/app";
+import {
+  getFirestore,
+  collection,
+  doc,
+  setDoc,
+  writeBatch,
+  serverTimestamp,
+} from "firebase/firestore";
 import bcrypt from "bcryptjs";
 
-const prisma = new PrismaClient();
+const firebaseConfig = {
+  apiKey: "AIzaSyAv2aq52fIpQeaLpKupWH6fck1egj7pZiw",
+  authDomain: "ad-knowledge-center.firebaseapp.com",
+  projectId: "ad-knowledge-center",
+  storageBucket: "ad-knowledge-center.firebasestorage.app",
+  messagingSenderId: "581507572050",
+  appId: "1:581507572050:web:dd8da3d8fb1f8984011a8b",
+  measurementId: "G-7CGQKEJN1D",
+};
 
-// Pre-computed hash of "1234" for demo seed data
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const PREFIX = "master_agent_project_asset5_cinq_royal_";
+const C = {
+  users: `${PREFIX}users`,
+  adminUsers: `${PREFIX}admin_users`,
+  passportKeys: `${PREFIX}passport_keys`,
+  units: `${PREFIX}units`,
+  sellingPoints: `${PREFIX}selling_points`,
+  agentProfiles: `${PREFIX}agent_profiles`,
+  referrals: `${PREFIX}referrals`,
+  events: `${PREFIX}events`,
+  eventTimeSlots: `${PREFIX}event_time_slots`,
+  viewingRequests: `${PREFIX}viewing_requests`,
+  contentBlocks: `${PREFIX}content_blocks`,
+};
+
 const DEMO_PIN_HASH = bcrypt.hashSync("1234", 10);
 
 const unitStories = [
@@ -49,33 +82,29 @@ const sellingPoints = [
 ];
 
 async function main() {
-  console.log("Seeding database...");
+  console.log("Seeding Firestore...");
 
-  // Create admin user
-  await prisma.adminUser.upsert({
-    where: { email: "admin@cinqroyal.com" },
-    update: {},
-    create: {
+  // Batch 1: Admin, Units, Selling Points
+  const batch1 = writeBatch(db);
+
+  batch1.set(
+    doc(db, C.adminUsers, "seed-admin-1"),
+    {
       email: "admin@cinqroyal.com",
-      passwordHash: "$2b$10$placeholder", // demo password hash
+      passwordHash: "$2b$10$placeholder",
       fullName: "AD Burmese Desk",
       role: "SUPER_ADMIN",
+      isActive: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
 
-  // Seed 18 units
   for (const unit of unitStories) {
-    await prisma.unit.upsert({
-      where: { unitNumber: unit.number },
-      update: {
-        slug: unit.slug,
-        titleEn: unit.titleEn,
-        descriptionEn: unit.storyEn.substring(0, 120) + "...",
-        storyEn: unit.storyEn,
-        videoPlaybackId: unit.videoPlaybackId,
-        posterImage: `/residences/cover_${unit.number}.jpg`,
-      },
-      create: {
+    batch1.set(
+      doc(db, C.units, `seed-unit-${unit.number}`),
+      {
         unitNumber: unit.number,
         slug: unit.slug,
         titleEn: unit.titleEn,
@@ -86,194 +115,245 @@ async function main() {
         storyMy: "",
         videoPlaybackId: unit.videoPlaybackId,
         posterImage: `/residences/cover_${unit.number}.jpg`,
+        galleryImages: [],
+        priceUsd: null,
         status: unit.number <= 14 ? "AVAILABLE" : unit.number <= 16 ? "RESERVED" : "AVAILABLE",
         sortOrder: unit.number,
-        galleryImages: JSON.stringify([]),
-        priceUsd: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       },
-    });
+      { merge: true }
+    );
   }
 
-  // Seed 18 selling points
   for (const sp of sellingPoints) {
-    await prisma.sellingPoint.upsert({
-      where: { order: sp.order },
-      update: {},
-      create: {
+    batch1.set(
+      doc(db, C.sellingPoints, `seed-sp-${sp.order}`),
+      {
         order: sp.order,
         sellingPoint: sp.sellingPoint,
         themeEn: sp.themeEn,
         headlineEn: sp.headlineEn,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       },
-    });
+      { merge: true }
+    );
   }
 
-  // Create sample buyer user
-  const buyerUser = await prisma.user.upsert({
-    where: { phone: "+959123456789" },
-    update: {},
-    create: {
+  await batch1.commit();
+  console.log("  [OK] Admin, Units, Selling Points");
+
+  // Batch 2: Users, Passport Keys, Agent Profile, Referrals
+  const batch2 = writeBatch(db);
+
+  batch2.set(
+    doc(db, C.users, "seed-buyer-1"),
+    {
       fullName: "U Kyaw Min",
       phone: "+959123456789",
       email: "kyawmin@example.com",
+      countryCode: "+95",
+      passportFileKey: null,
+      preferredLocale: "en",
       role: "BUYER",
       status: "ACTIVE",
-      preferredLocale: "en",
+      referralCode: null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
 
-  // Issue passport key with PIN hash
-  await prisma.passportKey.upsert({
-    where: { userId: buyerUser.id },
-    update: {},
-    create: {
-      userId: buyerUser.id,
+  batch2.set(
+    doc(db, C.passportKeys, "seed-pk-buyer-1"),
+    {
+      userId: "seed-buyer-1",
       keyCode: "CR-2026-001",
       pinHash: DEMO_PIN_HASH,
+      qrCodeDataUri: null,
+      issuedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
 
-  // Create sample agent
-  const agentUser = await prisma.user.upsert({
-    where: { phone: "+959987654321" },
-    update: {},
-    create: {
+  batch2.set(
+    doc(db, C.users, "seed-agent-1"),
+    {
       fullName: "Daw Aye Aye",
       phone: "+959987654321",
       email: "ayeaye@example.com",
+      countryCode: "+95",
+      passportFileKey: null,
+      preferredLocale: "en",
       role: "AGENT",
       status: "ACTIVE",
-      preferredLocale: "en",
+      referralCode: null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
 
-  // Create agent profile
-  const agentProfile = await prisma.agentProfile.upsert({
-    where: { userId: agentUser.id },
-    update: {},
-    create: {
-      userId: agentUser.id,
+  batch2.set(
+    doc(db, C.passportKeys, "seed-pk-agent-1"),
+    {
+      userId: "seed-agent-1",
+      keyCode: "CR-2026-002",
+      pinHash: DEMO_PIN_HASH,
+      qrCodeDataUri: null,
+      issuedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+
+  batch2.set(
+    doc(db, C.agentProfiles, "seed-profile-1"),
+    {
+      userId: "seed-agent-1",
       tierLevel: "SILVER",
       commissionRate: 0.03,
       totalReferrals: 4,
       totalEarnings: 15000,
+      bankDetails: null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
 
-  // Issue passport key for agent
-  await prisma.passportKey.upsert({
-    where: { userId: agentUser.id },
-    update: {},
-    create: {
-      userId: agentUser.id,
-      keyCode: "CR-2026-002",
-      pinHash: DEMO_PIN_HASH,
-    },
-  });
-
-  // Create sample referrals
-  await prisma.referral.upsert({
-    where: { referralCode: "REF-AYEAYE-001" },
-    update: {},
-    create: {
-      agentId: agentProfile.id,
-      referredUserId: buyerUser.id,
+  batch2.set(
+    doc(db, C.referrals, "seed-referral-1"),
+    {
+      agentId: "seed-profile-1",
+      referredUserId: "seed-buyer-1",
       referralCode: "REF-AYEAYE-001",
       status: "CONVERTED",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
 
-  await prisma.referral.upsert({
-    where: { referralCode: "REF-AYEAYE-002" },
-    update: {},
-    create: {
-      agentId: agentProfile.id,
+  batch2.set(
+    doc(db, C.referrals, "seed-referral-2"),
+    {
+      agentId: "seed-profile-1",
+      referredUserId: null,
       referralCode: "REF-AYEAYE-002",
       status: "PENDING",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
 
-  // Create sample events
-  const event1 = await prisma.event.create({
-    data: {
+  await batch2.commit();
+  console.log("  [OK] Users, Passport Keys, Agent Profile, Referrals");
+
+  // Batch 3: Events, Time Slots, Viewing Request, Content Block
+  const batch3 = writeBatch(db);
+
+  batch3.set(
+    doc(db, C.events, "seed-event-1"),
+    {
       titleEn: "Private Golf Experience",
       titleMy: "သီးသန့် ဂေါက်သီး အတွေ့အကြုံ",
       descriptionEn: "An exclusive morning on the championship course, followed by a private tasting at the clubhouse.",
       descriptionMy: "ချန်ပီယံကွင်းတွင် သီးသန့်နံနက်ခင်း",
       location: "Cinq Royal Golf Club",
-      startDate: new Date("2026-03-15T08:00:00Z"),
-      endDate: new Date("2026-03-15T14:00:00Z"),
+      startDate: "2026-03-15T08:00:00.000Z",
+      endDate: "2026-03-15T14:00:00.000Z",
       maxCapacity: 20,
+      imageUrl: null,
+      isPublished: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
 
-  await prisma.eventTimeSlot.create({
-    data: {
-      eventId: event1.id,
-      startTime: new Date("2026-03-15T08:00:00Z"),
-      endTime: new Date("2026-03-15T10:00:00Z"),
+  batch3.set(
+    doc(db, C.eventTimeSlots, "seed-ts-1"),
+    {
+      eventId: "seed-event-1",
+      startTime: "2026-03-15T08:00:00.000Z",
+      endTime: "2026-03-15T10:00:00.000Z",
       maxCapacity: 10,
       currentCount: 3,
     },
-  });
+    { merge: true }
+  );
 
-  await prisma.eventTimeSlot.create({
-    data: {
-      eventId: event1.id,
-      startTime: new Date("2026-03-15T10:00:00Z"),
-      endTime: new Date("2026-03-15T12:00:00Z"),
+  batch3.set(
+    doc(db, C.eventTimeSlots, "seed-ts-2"),
+    {
+      eventId: "seed-event-1",
+      startTime: "2026-03-15T10:00:00.000Z",
+      endTime: "2026-03-15T12:00:00.000Z",
       maxCapacity: 10,
       currentCount: 1,
     },
-  });
+    { merge: true }
+  );
 
-  await prisma.event.create({
-    data: {
+  batch3.set(
+    doc(db, C.events, "seed-event-2"),
+    {
       titleEn: "Residence Unveiling Dinner",
       titleMy: "လူနေအိမ် ဖွင့်ပွဲ ညစာ",
       descriptionEn: "Join us for an intimate evening as we unveil three new residences from The Collection. Fine dining, live music, and architectural storytelling.",
       descriptionMy: "The Collection မှ လူနေအိမ်သစ်သုံးလုံး ဖွင့်ပွဲ",
       location: "Cinq Royal Grand Pavilion",
-      startDate: new Date("2026-04-05T18:00:00Z"),
-      endDate: new Date("2026-04-05T22:00:00Z"),
+      startDate: "2026-04-05T18:00:00.000Z",
+      endDate: "2026-04-05T22:00:00.000Z",
       maxCapacity: 40,
+      imageUrl: null,
+      isPublished: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
 
-  // Create sample viewing request
-  await prisma.viewingRequest.create({
-    data: {
-      userId: buyerUser.id,
-      unitId: (await prisma.unit.findFirst({ where: { unitNumber: 1 } }))!.id,
+  batch3.set(
+    doc(db, C.viewingRequests, "seed-viewing-1"),
+    {
+      userId: "seed-buyer-1",
+      unitId: "seed-unit-1",
       status: "CONFIRMED",
-      preferredDate: new Date("2026-03-10"),
+      preferredDate: "2026-03-10T00:00:00.000Z",
       preferredTime: "10:00 AM",
       notes: "Interested in the panoramic views",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
 
-  // Create content blocks
-  await prisma.contentBlock.upsert({
-    where: { page_section: { page: "landing", section: "hero" } },
-    update: {},
-    create: {
+  batch3.set(
+    doc(db, C.contentBlocks, "seed-content-landing-hero"),
+    {
       page: "landing",
       section: "hero",
       type: "TEXT",
       contentEn: "18 Families. One Golf Legacy.",
       contentMy: "မိသားစု ၁၈ စု။ ဂေါက်သီးအမွေအနှစ်တစ်ခု။",
+      sortOrder: 0,
+      isPublished: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     },
-  });
+    { merge: true }
+  );
+
+  await batch3.commit();
+  console.log("  [OK] Events, Time Slots, Viewing Request, Content Block");
 
   console.log("Seeding complete!");
 }
 
-main()
-  .then(async () => {
-    await prisma.$disconnect();
-  })
-  .catch(async (e) => {
-    console.error(e);
-    await prisma.$disconnect();
-    process.exit(1);
-  });
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

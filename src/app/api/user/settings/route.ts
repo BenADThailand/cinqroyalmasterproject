@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { docRef, docToObj, getDoc, updateDoc, serverTimestamp } from "@/lib/db";
 
 export async function GET() {
   const session = await auth();
@@ -8,18 +8,19 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const user = await db.user.findUnique({
-    where: { id: session.user.id },
-    select: {
-      fullName: true,
-      email: true,
-      phone: true,
-      countryCode: true,
-      preferredLocale: true,
-    },
-  });
+  const userSnap = await getDoc(docRef("users", session.user.id));
+  if (!userSnap.exists()) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
 
-  return NextResponse.json(user);
+  const user = docToObj(userSnap);
+  return NextResponse.json({
+    fullName: user.fullName,
+    email: user.email,
+    phone: user.phone,
+    countryCode: user.countryCode,
+    preferredLocale: user.preferredLocale,
+  });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -31,14 +32,13 @@ export async function PATCH(request: NextRequest) {
   const body = await request.json();
   const { fullName, email, preferredLocale } = body;
 
-  const user = await db.user.update({
-    where: { id: session.user.id },
-    data: {
-      ...(fullName && { fullName }),
-      ...(email !== undefined && { email: email || null }),
-      ...(preferredLocale && { preferredLocale }),
-    },
-  });
+  const updateData: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  if (fullName) updateData.fullName = fullName;
+  if (email !== undefined) updateData.email = email || null;
+  if (preferredLocale) updateData.preferredLocale = preferredLocale;
 
-  return NextResponse.json(user);
+  await updateDoc(docRef("users", session.user.id), updateData);
+
+  const userSnap = await getDoc(docRef("users", session.user.id));
+  return NextResponse.json(docToObj(userSnap));
 }

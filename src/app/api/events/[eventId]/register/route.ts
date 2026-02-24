@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import {
+  col, docRef, newDocRef, docToObj, query, where, limit,
+  getDoc, getDocs, setDoc, updateDoc, serverTimestamp, increment,
+} from "@/lib/db";
 
 export async function POST(
   request: NextRequest,
@@ -16,57 +19,57 @@ export async function POST(
   const { timeSlotId, guestCount } = body;
 
   // Check if already registered
-  const existing = await db.eventRegistration.findFirst({
-    where: {
-      userId: session.user.id,
-      eventId,
-      status: { not: "CANCELLED" },
-    },
-  });
+  const existingSnap = await getDocs(
+    query(
+      col("eventRegistrations"),
+      where("userId", "==", session.user.id),
+      where("eventId", "==", eventId),
+      where("status", "in", ["REGISTERED", "WAITLISTED", "ATTENDED"]),
+      limit(1)
+    )
+  );
 
-  if (existing) {
-    return NextResponse.json(
-      { error: "Already registered for this event" },
-      { status: 409 }
-    );
+  if (!existingSnap.empty) {
+    return NextResponse.json({ error: "Already registered for this event" }, { status: 409 });
   }
 
   // Check capacity if time slot specified
   if (timeSlotId) {
-    const slot = await db.eventTimeSlot.findUnique({ where: { id: timeSlotId } });
-    if (slot && slot.currentCount >= slot.maxCapacity) {
-      return NextResponse.json(
-        { error: "Time slot is full" },
-        { status: 409 }
-      );
+    const slotSnap = await getDoc(docRef("eventTimeSlots", timeSlotId));
+    if (slotSnap.exists()) {
+      const slot = docToObj(slotSnap);
+      if ((slot.currentCount as number) >= (slot.maxCapacity as number)) {
+        return NextResponse.json({ error: "Time slot is full" }, { status: 409 });
+      }
     }
 
-    // Update time slot count
-    await db.eventTimeSlot.update({
-      where: { id: timeSlotId },
-      data: { currentCount: { increment: 1 + (guestCount || 0) } },
+    await updateDoc(docRef("eventTimeSlots", timeSlotId), {
+      currentCount: increment(1 + (guestCount || 0)),
     });
   }
 
-  const registration = await db.eventRegistration.create({
-    data: {
-      userId: session.user.id,
-      eventId,
-      timeSlotId: timeSlotId || null,
-      guestCount: guestCount || 0,
-      status: "REGISTERED",
-    },
+  const now = serverTimestamp();
+  const regRef = newDocRef("eventRegistrations");
+  await setDoc(regRef, {
+    userId: session.user.id,
+    eventId,
+    timeSlotId: timeSlotId || null,
+    guestCount: guestCount || 0,
+    status: "REGISTERED",
+    createdAt: now,
   });
 
-  await db.auditLog.create({
-    data: {
-      action: "EVENT_REGISTERED",
-      entityType: "EventRegistration",
-      entityId: registration.id,
-      userId: session.user.id,
-      metadata: JSON.stringify({ eventId, timeSlotId }),
-    },
+  const auditRef = newDocRef("auditLogs");
+  await setDoc(auditRef, {
+    action: "EVENT_REGISTERED",
+    entityType: "EventRegistration",
+    entityId: regRef.id,
+    adminUserId: null,
+    userId: session.user.id,
+    metadata: { eventId, timeSlotId },
+    createdAt: now,
   });
 
-  return NextResponse.json(registration);
+  const regSnap = await getDoc(regRef);
+  return NextResponse.json(docToObj(regSnap));
 }

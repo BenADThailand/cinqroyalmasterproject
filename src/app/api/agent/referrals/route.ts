@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import {
+  col, docRef, newDocRef, docToObj, queryToArray, query, where, orderBy, limit,
+  getDoc, getDocs, setDoc, serverTimestamp,
+} from "@/lib/db";
 
 export async function GET() {
   const session = await auth();
@@ -11,21 +14,39 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const profile = await db.agentProfile.findUnique({
-    where: { userId: session.user.id },
-  });
-
-  if (!profile) {
+  const profileSnap = await getDocs(
+    query(col("agentProfiles"), where("userId", "==", session.user.id), limit(1))
+  );
+  if (profileSnap.empty) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const referrals = await db.referral.findMany({
-    where: { agentId: profile.id },
-    include: { referredUser: { select: { fullName: true, status: true, createdAt: true } } },
-    orderBy: { createdAt: "desc" },
-  });
+  const profile = docToObj(profileSnap.docs[0]);
 
-  return NextResponse.json(referrals);
+  const referralsSnap = await getDocs(
+    query(col("referrals"), where("agentId", "==", profile.id), orderBy("createdAt", "desc"))
+  );
+  const referrals = queryToArray(referralsSnap);
+
+  // Resolve referred users
+  const userIds = referrals
+    .map((r) => r.referredUserId as string | null)
+    .filter(Boolean) as string[];
+  const userMap = new Map<string, Record<string, unknown>>();
+  for (const uid of [...new Set(userIds)]) {
+    const snap = await getDoc(docRef("users", uid));
+    if (snap.exists()) {
+      const u = docToObj(snap);
+      userMap.set(uid, { fullName: u.fullName, status: u.status, createdAt: u.createdAt });
+    }
+  }
+
+  const result = referrals.map((r) => ({
+    ...r,
+    referredUser: r.referredUserId ? (userMap.get(r.referredUserId as string) ?? null) : null,
+  }));
+
+  return NextResponse.json(result);
 }
 
 export async function POST() {
@@ -37,24 +58,27 @@ export async function POST() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const profile = await db.agentProfile.findUnique({
-    where: { userId: session.user.id },
-  });
-
-  if (!profile) {
+  const profileSnap = await getDocs(
+    query(col("agentProfiles"), where("userId", "==", session.user.id), limit(1))
+  );
+  if (profileSnap.empty) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  // Generate unique referral code
+  const profile = docToObj(profileSnap.docs[0]);
   const code = `CR-REF-${Date.now().toString(36).toUpperCase()}`;
+  const now = serverTimestamp();
 
-  const referral = await db.referral.create({
-    data: {
-      agentId: profile.id,
-      referralCode: code,
-      status: "PENDING",
-    },
+  const ref = newDocRef("referrals");
+  await setDoc(ref, {
+    agentId: profile.id,
+    referredUserId: null,
+    referralCode: code,
+    status: "PENDING",
+    createdAt: now,
+    updatedAt: now,
   });
 
-  return NextResponse.json(referral);
+  const refSnap = await getDoc(ref);
+  return NextResponse.json(docToObj(refSnap));
 }

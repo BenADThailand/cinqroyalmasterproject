@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, col, docRef, queryToArray, query, where, orderBy, limit, getDocs, writeBatch } from "@/lib/db";
 
 export async function GET() {
   const session = await auth();
@@ -11,13 +11,11 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const notifications = await db.notification.findMany({
-    where: { userId: session.user.id },
-    orderBy: { createdAt: "desc" },
-    take: 20,
-  });
+  const snap = await getDocs(
+    query(col("notifications"), where("userId", "==", session.user.id), orderBy("createdAt", "desc"), limit(20))
+  );
 
-  return NextResponse.json(notifications);
+  return NextResponse.json(queryToArray(snap));
 }
 
 export async function PATCH(req: NextRequest) {
@@ -35,13 +33,11 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Missing ids" }, { status: 400 });
   }
 
-  await db.notification.updateMany({
-    where: {
-      id: { in: ids },
-      userId: session.user.id,
-    },
-    data: { isRead: true },
-  });
+  const batch = writeBatch(db);
+  for (const id of ids) {
+    batch.update(docRef("notifications", id), { isRead: true });
+  }
+  await batch.commit();
 
   return NextResponse.json({ ok: true });
 }

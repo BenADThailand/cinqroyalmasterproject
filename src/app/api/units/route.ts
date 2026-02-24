@@ -1,28 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { col, docToObj, queryToArray, query, where, orderBy, limit, getDocs } from "@/lib/db";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const slug = searchParams.get("slug");
 
   if (slug) {
-    const unit = await db.unit.findUnique({
-      where: { slug },
-      select: { id: true, titleEn: true, slug: true, unitNumber: true, status: true },
-    });
-
-    if (!unit) {
+    const snap = await getDocs(
+      query(col("units"), where("slug", "==", slug), limit(1))
+    );
+    if (snap.empty) {
       return NextResponse.json({ error: "Unit not found" }, { status: 404 });
     }
-
-    return NextResponse.json(unit);
+    const unit = docToObj(snap.docs[0]);
+    return NextResponse.json({
+      id: unit.id,
+      titleEn: unit.titleEn,
+      slug: unit.slug,
+      unitNumber: unit.unitNumber,
+      status: unit.status,
+    });
   }
 
   // Return all non-hidden units
-  const units = await db.unit.findMany({
-    where: { status: { not: "HIDDEN" } },
-    orderBy: { sortOrder: "asc" },
-  });
-
-  return NextResponse.json(units);
+  const snap = await getDocs(
+    query(col("units"), where("status", "in", ["AVAILABLE", "RESERVED", "SOLD"]), orderBy("sortOrder", "asc"))
+  );
+  return NextResponse.json(queryToArray(snap));
 }

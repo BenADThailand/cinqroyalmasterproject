@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
-import { db } from "./db";
+import { col, docRef, docToObj, query, where, limit, getDoc, getDocs } from "./db";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
@@ -22,24 +22,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         if (!keyCode || !pin) return null;
 
-        // Find passport key with user
-        const passportKey = await db.passportKey.findUnique({
-          where: { keyCode },
-          include: { user: true },
-        });
+        // Find passport key by keyCode
+        const pkSnap = await getDocs(
+          query(col("passportKeys"), where("keyCode", "==", keyCode), limit(1))
+        );
+        if (pkSnap.empty) return null;
 
-        if (!passportKey) return null;
+        const passportKey = docToObj(pkSnap.docs[0]);
 
         // Verify PIN
-        const valid = await bcrypt.compare(pin, passportKey.pinHash);
+        const valid = await bcrypt.compare(pin, passportKey.pinHash as string);
         if (!valid) return null;
 
-        const user = passportKey.user;
+        // Fetch the user
+        const userSnap = await getDoc(docRef("users", passportKey.userId as string));
+        if (!userSnap.exists()) return null;
+
+        const user = docToObj(userSnap);
 
         return {
           id: user.id,
-          name: user.fullName,
-          email: user.email,
+          name: user.fullName as string,
+          email: (user.email as string) || null,
           image: null,
         };
       },
@@ -49,12 +53,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
-        // Fetch full user data
-        const dbUser = await db.user.findUnique({
-          where: { id: user.id as string },
-          select: { role: true, phone: true, status: true },
-        });
-        if (dbUser) {
+        const userSnap = await getDoc(docRef("users", user.id as string));
+        if (userSnap.exists()) {
+          const dbUser = docToObj(userSnap);
           token.role = dbUser.role;
           token.phone = dbUser.phone;
           token.status = dbUser.status;

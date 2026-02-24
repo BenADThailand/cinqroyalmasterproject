@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import {
+  col, newDocRef, docToObj, query, where, limit,
+  getDoc, getDocs, setDoc, updateDoc, serverTimestamp,
+} from "@/lib/db";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -15,42 +18,52 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unit ID is required" }, { status: 400 });
   }
 
-  // Upsert customization
-  const existing = await db.customizationSelection.findFirst({
-    where: { userId: session.user.id, unitId },
-  });
+  const now = serverTimestamp();
 
-  let customization;
-  if (existing) {
-    customization = await db.customizationSelection.update({
-      where: { id: existing.id },
-      data: {
-        layoutChoice: layoutChoice || null,
-        lifestyleTheme: lifestyleTheme || null,
-        selections: selections ? JSON.stringify(selections) : "{}",
-      },
+  // Upsert customization
+  const existingSnap = await getDocs(
+    query(
+      col("customizationSelections"),
+      where("userId", "==", session.user.id),
+      where("unitId", "==", unitId),
+      limit(1)
+    )
+  );
+
+  let customizationRef;
+
+  if (!existingSnap.empty) {
+    customizationRef = existingSnap.docs[0].ref;
+    await updateDoc(customizationRef, {
+      layoutChoice: layoutChoice || null,
+      lifestyleTheme: lifestyleTheme || null,
+      selections: selections || {},
+      updatedAt: now,
     });
   } else {
-    customization = await db.customizationSelection.create({
-      data: {
-        userId: session.user.id,
-        unitId,
-        layoutChoice: layoutChoice || null,
-        lifestyleTheme: lifestyleTheme || null,
-        selections: selections ? JSON.stringify(selections) : "{}",
-      },
+    customizationRef = newDocRef("customizationSelections");
+    await setDoc(customizationRef, {
+      userId: session.user.id,
+      unitId,
+      layoutChoice: layoutChoice || null,
+      lifestyleTheme: lifestyleTheme || null,
+      selections: selections || {},
+      createdAt: now,
+      updatedAt: now,
     });
   }
 
-  await db.auditLog.create({
-    data: {
-      action: "CUSTOMIZATION_SAVED",
-      entityType: "CustomizationSelection",
-      entityId: customization.id,
-      userId: session.user.id,
-      metadata: JSON.stringify({ unitId }),
-    },
+  const auditRef = newDocRef("auditLogs");
+  await setDoc(auditRef, {
+    action: "CUSTOMIZATION_SAVED",
+    entityType: "CustomizationSelection",
+    entityId: customizationRef.id,
+    adminUserId: null,
+    userId: session.user.id,
+    metadata: { unitId },
+    createdAt: now,
   });
 
-  return NextResponse.json(customization);
+  const custSnap = await getDoc(customizationRef);
+  return NextResponse.json(docToObj(custSnap));
 }

@@ -1,24 +1,40 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { col, queryToArray, query, where, orderBy, limit, getDocs, getCountFromServer } from "@/lib/db";
 
 export async function GET() {
-  const [totalUsers, totalUnits, unitsAvailable, totalViewings, totalEvents, totalReferrals, recentUsers] = await Promise.all([
-    db.user.count(),
-    db.unit.count(),
-    db.unit.count({ where: { status: "AVAILABLE" } }),
-    db.viewingRequest.count(),
-    db.event.count(),
-    db.referral.count(),
-    db.user.findMany({ orderBy: { createdAt: "desc" }, take: 5, select: { id: true, fullName: true, role: true, status: true, createdAt: true } }),
+  const [
+    usersCount,
+    unitsCount,
+    unitsAvailableCount,
+    viewingsCount,
+    eventsCount,
+    referralsCount,
+    recentUsersSnap,
+  ] = await Promise.all([
+    getCountFromServer(col("users")),
+    getCountFromServer(col("units")),
+    getCountFromServer(query(col("units"), where("status", "==", "AVAILABLE"))),
+    getCountFromServer(col("viewingRequests")),
+    getCountFromServer(col("events")),
+    getCountFromServer(col("referrals")),
+    getDocs(query(col("users"), orderBy("createdAt", "desc"), limit(5))),
   ]);
 
+  const recentUsers = queryToArray(recentUsersSnap).map((u) => ({
+    id: u.id,
+    fullName: u.fullName,
+    role: u.role,
+    status: u.status,
+    createdAt: u.createdAt,
+  }));
+
   return NextResponse.json({
-    totalUsers,
-    totalUnits,
-    unitsAvailable,
-    totalViewings,
-    totalEvents,
-    totalReferrals,
+    totalUsers: usersCount.data().count,
+    totalUnits: unitsCount.data().count,
+    unitsAvailable: unitsAvailableCount.data().count,
+    totalViewings: viewingsCount.data().count,
+    totalEvents: eventsCount.data().count,
+    totalReferrals: referralsCount.data().count,
     recentUsers,
   });
 }

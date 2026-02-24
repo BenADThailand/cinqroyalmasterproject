@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { col, queryToArray, query, orderBy, getDocs } from "@/lib/db";
 
 export async function GET() {
-  const blocks = await db.contentBlock.findMany({
-    orderBy: [{ page: "asc" }, { sortOrder: "asc" }],
-  });
-  return NextResponse.json(blocks);
+  const snap = await getDocs(
+    query(col("contentBlocks"), orderBy("page", "asc"), orderBy("sortOrder", "asc"))
+  );
+  return NextResponse.json(queryToArray(snap));
 }

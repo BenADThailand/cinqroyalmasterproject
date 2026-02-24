@@ -1,1 +1,1 @@
-{"@prisma/engines": true, "prisma": true, "@swc/core": true, "@parcel/watcher": true}
+{"@swc/core": true, "@parcel/watcher": true}

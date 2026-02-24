@@ -1,7 +1,7 @@
 import { Link } from "@/i18n/routing";
 import { Maximize, Play } from "lucide-react";
 import { ImageGallery } from "@/components/media/image-gallery";
-import { db } from "@/lib/db";
+import { col, docToObj, queryToArray, query, where, limit, getDocs } from "@/lib/db";
 import { UnitDetailClient } from "./unit-detail-client";
 
 export default async function UnitDetailPage({
@@ -10,11 +10,19 @@ export default async function UnitDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const unit = await db.unit.findUnique({ where: { slug } });
 
-  const sellingPoint = unit
-    ? await db.sellingPoint.findUnique({ where: { order: unit.unitNumber } })
-    : null;
+  const unitSnap = await getDocs(
+    query(col("units"), where("slug", "==", slug), limit(1))
+  );
+  const unit = unitSnap.empty ? null : docToObj(unitSnap.docs[0]);
+
+  let sellingPoint = null;
+  if (unit) {
+    const spSnap = await getDocs(
+      query(col("sellingPoints"), where("order", "==", unit.unitNumber), limit(1))
+    );
+    sellingPoint = spSnap.empty ? null : docToObj(spSnap.docs[0]);
+  }
 
   if (!unit) {
     return (
@@ -39,18 +47,18 @@ export default async function UnitDetailPage({
     <UnitDetailClient
       unit={{
         id: unit.id,
-        slug: unit.slug,
-        titleEn: unit.titleEn,
-        descriptionEn: unit.descriptionEn,
-        storyEn: unit.storyEn,
-        status: unit.status,
-        unitNumber: unit.unitNumber,
-        videoPlaybackId: unit.videoPlaybackId,
-        posterImage: unit.posterImage,
+        slug: unit.slug as string,
+        titleEn: unit.titleEn as string,
+        descriptionEn: unit.descriptionEn as string,
+        storyEn: unit.storyEn as string,
+        status: unit.status as string,
+        unitNumber: unit.unitNumber as number,
+        videoPlaybackId: unit.videoPlaybackId as string | null,
+        posterImage: unit.posterImage as string | null,
       }}
       sellingPoint={
         sellingPoint
-          ? { themeEn: sellingPoint.themeEn, headlineEn: sellingPoint.headlineEn }
+          ? { themeEn: sellingPoint.themeEn as string, headlineEn: sellingPoint.headlineEn as string }
           : null
       }
     />

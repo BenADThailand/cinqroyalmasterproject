@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { db } from "@/lib/db";
+import {
+  col, newDocRef, docToObj, query, where, limit,
+  getDocs, setDoc, updateDoc, getCountFromServer, serverTimestamp,
+} from "@/lib/db";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { role, fullName, referralCode, pin } = body;
 
-    // Validate required fields
     if (!role || !fullName || !pin) {
       return NextResponse.json(
         { error: "Missing required fields: role, fullName, pin" },
@@ -22,7 +24,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate PIN is exactly 4 digits
     if (!/^\d{4}$/.test(pin)) {
       return NextResponse.json(
         { error: "PIN must be exactly 4 digits" },
@@ -30,79 +31,87 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Hash PIN
     const pinHash = await bcrypt.hash(pin, 10);
+    const now = serverTimestamp();
 
     // Create user
-    const user = await db.user.create({
-      data: {
-        role,
-        fullName,
-        referralCode: referralCode || null,
-        status: "ACTIVE",
-      },
+    const userRef = newDocRef("users");
+    await setDoc(userRef, {
+      role,
+      fullName,
+      email: null,
+      phone: null,
+      countryCode: "+95",
+      passportFileKey: null,
+      preferredLocale: "en",
+      status: "ACTIVE",
+      referralCode: referralCode || null,
+      createdAt: now,
+      updatedAt: now,
     });
+    const userId = userRef.id;
 
     // If registering as agent, create AgentProfile
     if (role === "AGENT") {
-      await db.agentProfile.create({
-        data: {
-          userId: user.id,
-          tierLevel: "BRONZE",
-          commissionRate: 0.02,
-        },
+      const profileRef = newDocRef("agentProfiles");
+      await setDoc(profileRef, {
+        userId,
+        tierLevel: "BRONZE",
+        commissionRate: 0.02,
+        totalReferrals: 0,
+        totalEarnings: 0,
+        bankDetails: null,
+        createdAt: now,
+        updatedAt: now,
       });
     }
 
     // Handle referral attribution
     if (referralCode) {
-      const referral = await db.referral.findUnique({
-        where: { referralCode },
-      });
-      if (referral && !referral.referredUserId) {
-        await db.referral.update({
-          where: { id: referral.id },
-          data: {
-            referredUserId: user.id,
+      const refSnap = await getDocs(
+        query(col("referrals"), where("referralCode", "==", referralCode), limit(1))
+      );
+      if (!refSnap.empty) {
+        const referral = docToObj(refSnap.docs[0]);
+        if (!referral.referredUserId) {
+          await updateDoc(refSnap.docs[0].ref, {
+            referredUserId: userId,
             status: "QUALIFIED",
-          },
-        });
+            updatedAt: now,
+          });
+        }
       }
     }
 
     // Generate Passport Key
-    const userCount = await db.user.count();
+    const countSnap = await getCountFromServer(col("users"));
+    const userCount = countSnap.data().count;
     const keyCode = `CR-2026-${String(userCount).padStart(3, "0")}`;
 
-    await db.passportKey.create({
-      data: {
-        userId: user.id,
-        keyCode,
-        pinHash,
-      },
+    const pkRef = newDocRef("passportKeys");
+    await setDoc(pkRef, {
+      userId,
+      keyCode,
+      pinHash,
+      qrCodeDataUri: null,
+      issuedAt: now,
     });
 
     // Create audit log
-    await db.auditLog.create({
-      data: {
-        action: "USER_REGISTERED",
-        entityType: "User",
-        entityId: user.id,
-        userId: user.id,
-        metadata: JSON.stringify({ role, referralCode: referralCode || null }),
-      },
+    const auditRef = newDocRef("auditLogs");
+    await setDoc(auditRef, {
+      action: "USER_REGISTERED",
+      entityType: "User",
+      entityId: userId,
+      adminUserId: null,
+      userId,
+      metadata: { role, referralCode: referralCode || null },
+      createdAt: now,
     });
 
-    return NextResponse.json({
-      success: true,
-      userId: user.id,
-      keyCode,
-    });
+    return NextResponse.json({ success: true, userId, keyCode });
   } catch (error) {
     console.error("Registration error:", error);
-    return NextResponse.json(
-      { error: "Registration failed" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Registration failed" }, { status: 500 });
   }
 }
