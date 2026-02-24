@@ -1,0 +1,352 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums (modeled as strings for SQLite) ───
+
+// Role: BUYER | AGENT
+// UserStatus: PENDING | ACTIVE | SUSPENDED
+// UnitStatus: AVAILABLE | RESERVED | SOLD | HIDDEN
+// ViewingStatus: PENDING | CONFIRMED | COMPLETED | CANCELLED
+// EventRegStatus: REGISTERED | WAITLISTED | CANCELLED | ATTENDED
+// ReferralStatus: PENDING | QUALIFIED | CONVERTED | EXPIRED
+// CommissionStatus: PENDING | APPROVED | PAID | DISPUTED
+// TierLevel: BRONZE | SILVER | GOLD | PLATINUM
+// AdminRole: ADMIN | SUPER_ADMIN
+
+// ─── Users & Auth ───
+
+model User {
+  id             String   @id @default(cuid())
+  role           String   @default("BUYER") // BUYER | AGENT
+  fullName       String
+  email          String?  @unique
+  phone          String?  @unique
+  countryCode    String   @default("+95")
+  passportFileKey String?
+  preferredLocale String  @default("en")
+  status         String   @default("ACTIVE") // PENDING | ACTIVE | SUSPENDED
+  referralCode   String?  // code used when registering (links to agent)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  passportKey          PassportKey?
+  agentProfile         AgentProfile?
+  viewingRequests      ViewingRequest[]
+  eventRegistrations   EventRegistration[]
+  customizations       CustomizationSelection[]
+  referredBy           Referral[]   @relation("ReferredUser")
+  auditLogs            AuditLog[]   @relation("UserAudit")
+  videoWatchLogs       VideoWatchLog[]
+  notifications        Notification[]
+
+  // Auth.js fields
+  accounts Account[]
+  sessions Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  role         String   @default("ADMIN") // ADMIN | SUPER_ADMIN
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  auditLogs AuditLog[] @relation("AdminAudit")
+}
+
+model PassportKey {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  keyCode      String   @unique // CR-2026-001 format
+  pinHash      String
+  qrCodeDataUri String?
+  issuedAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── Properties ───
+
+model Unit {
+  id               String   @id @default(cuid())
+  unitNumber       Int      @unique
+  slug             String   @unique
+  status           String   @default("AVAILABLE") // AVAILABLE | RESERVED | SOLD | HIDDEN
+  titleEn          String
+  titleMy          String   @default("")
+  descriptionEn    String
+  descriptionMy    String   @default("")
+  storyEn          String   @default("")
+  storyMy          String   @default("")
+  videoPlaybackId  String?
+  posterImage      String?
+  galleryImages    String   @default("[]") // JSON array
+  priceUsd         Float?   // private, admin only
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  viewingRequests ViewingRequest[]
+  customizations  CustomizationSelection[]
+  videoWatchLogs  VideoWatchLog[]
+}
+
+model SellingPoint {
+  id            String   @id @default(cuid())
+  order         Int      @unique            // 1-18
+  sellingPoint  String                      // "Absolute Exclusivity (Only 18 Families)"
+  themeEn       String                      // "Absolute Scarcity"
+  headlineEn    String                      // "A curated enclave strictly limited to..."
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// ─── Interactions ───
+
+model ViewingRequest {
+  id            String   @id @default(cuid())
+  userId        String
+  unitId        String
+  status        String   @default("PENDING") // PENDING | CONFIRMED | COMPLETED | CANCELLED
+  preferredDate DateTime?
+  preferredTime String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+  unit Unit @relation(fields: [unitId], references: [id])
+}
+
+model Event {
+  id            String   @id @default(cuid())
+  titleEn       String
+  titleMy       String   @default("")
+  descriptionEn String
+  descriptionMy String   @default("")
+  location      String
+  startDate     DateTime
+  endDate       DateTime
+  maxCapacity   Int      @default(50)
+  imageUrl      String?
+  isPublished   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  timeSlots     EventTimeSlot[]
+  registrations EventRegistration[]
+}
+
+model EventTimeSlot {
+  id           String   @id @default(cuid())
+  eventId      String
+  startTime    DateTime
+  endTime      DateTime
+  maxCapacity  Int      @default(10)
+  currentCount Int      @default(0)
+
+  event         Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrations EventRegistration[]
+}
+
+model EventRegistration {
+  id         String   @id @default(cuid())
+  userId     String
+  eventId    String
+  timeSlotId String?
+  status     String   @default("REGISTERED") // REGISTERED | WAITLISTED | CANCELLED | ATTENDED
+  guestCount Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  user     User           @relation(fields: [userId], references: [id])
+  event    Event          @relation(fields: [eventId], references: [id])
+  timeSlot EventTimeSlot? @relation(fields: [timeSlotId], references: [id])
+}
+
+model CustomizationSelection {
+  id             String   @id @default(cuid())
+  userId         String
+  unitId         String
+  layoutChoice   String?
+  lifestyleTheme String?
+  selections     String   @default("{}") // JSON
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+  unit Unit @relation(fields: [unitId], references: [id])
+}
+
+// ─── Referrals & Commissions ───
+
+model AgentProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  tierLevel      String   @default("BRONZE") // BRONZE | SILVER | GOLD | PLATINUM
+  commissionRate Float    @default(0.02) // 2%
+  totalReferrals Int      @default(0)
+  totalEarnings  Float    @default(0)
+  bankDetails    String?  // JSON
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id])
+  referrals   Referral[]
+  commissions Commission[]
+
+  @@map("IntroducerProfile")
+}
+
+model Referral {
+  id             String   @id @default(cuid())
+  agentId        String   @map("introducerId")
+  referredUserId String?
+  referralCode   String   @unique
+  status         String   @default("PENDING") // PENDING | QUALIFIED | CONVERTED | EXPIRED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  agent        AgentProfile @relation(fields: [agentId], references: [id])
+  referredUser User?        @relation("ReferredUser", fields: [referredUserId], references: [id])
+  commission   Commission?
+}
+
+model Commission {
+  id              String   @id @default(cuid())
+  agentProfileId  String   @map("introducerProfileId")
+  referralId      String   @unique
+  amount          Float
+  currency        String   @default("USD")
+  status          String   @default("PENDING") // PENDING | APPROVED | PAID | DISPUTED
+  paidAt          DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  agentProfile AgentProfile @relation(fields: [agentProfileId], references: [id])
+  referral     Referral     @relation(fields: [referralId], references: [id])
+}
+
+// ─── Admin & CMS ───
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  action      String
+  entityType  String
+  entityId    String?
+  adminUserId String?
+  userId      String?
+  metadata    String   @default("{}") // JSON
+  createdAt   DateTime @default(now())
+
+  adminUser AdminUser? @relation("AdminAudit", fields: [adminUserId], references: [id])
+  user      User?      @relation("UserAudit", fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model ContentBlock {
+  id          String   @id @default(cuid())
+  page        String
+  section     String
+  type        String   @default("TEXT") // TEXT | IMAGE | VIDEO | HTML
+  contentEn   String
+  contentMy   String   @default("")
+  sortOrder   Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([page, section])
+}
+
+model IntelligenceReport {
+  id           String   @id @default(cuid())
+  weekStarting DateTime
+  totalUsers   Int      @default(0)
+  totalLeads   Int      @default(0)
+  totalViewings Int     @default(0)
+  unitsAvailable Int    @default(18)
+  reportData   String   @default("{}") // JSON
+  createdAt    DateTime @default(now())
+}
+
+// ─── Video Tracking & Notifications ───
+
+model VideoWatchLog {
+  id        String   @id @default(cuid())
+  userId    String
+  unitId    String
+  videoId   String   // YouTube video ID
+  action    String   // PLAY | PAUSE | ENDED
+  videoTime Float    @default(0) // seconds into the video
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  unit Unit @relation(fields: [unitId], references: [id])
+
+  @@index([userId])
+  @@index([unitId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String   // recipient (the agent's User.id)
+  type      String   // VIDEO_WATCHED | (future types)
+  title     String
+  message   String
+  actionUrl String?
+  isRead    Boolean  @default(false)
+  metadata  String   @default("{}") // JSON (unitNumber, videoId, watchDuration, etc.)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}

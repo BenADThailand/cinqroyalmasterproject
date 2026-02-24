@@ -1,0 +1,310 @@
+{
+  "common": {
+    "appName": "Cinq Royal",
+    "tagline": "18 Families. One Golf Legacy.",
+    "loading": "Loading...",
+    "error": "Something went wrong",
+    "back": "Back",
+    "next": "Next",
+    "submit": "Submit",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "edit": "Edit",
+    "view": "View",
+    "close": "Close",
+    "search": "Search",
+    "filter": "Filter",
+    "all": "All",
+    "yes": "Yes",
+    "no": "No",
+    "language": "Language",
+    "english": "English",
+    "burmese": "မြန်မာ"
+  },
+  "landing": {
+    "hero": {
+      "title": "18 Families. One Golf Legacy.",
+      "subtitle": "An exclusive collection of luxury residences nestled within Myanmar's premier golf community",
+      "cta": "Request Private Access"
+    },
+    "exclusivity": {
+      "title": "A Private World of Distinction",
+      "description": "Cinq Royal is not a development — it is an invitation. Eighteen residences, each a masterpiece of architectural vision, set within rolling fairways and ancient treelines."
+    },
+    "stats": {
+      "residences": "18",
+      "residencesLabel": "Exclusive Residences",
+      "golf": "27",
+      "golfLabel": "Hole Championship Course",
+      "acres": "200+",
+      "acresLabel": "Acres of Pristine Landscape",
+      "families": "18",
+      "familiesLabel": "Founding Families"
+    },
+    "highlights": {
+      "title": "The Collection",
+      "viewAll": "View All Residences"
+    },
+    "lifestyle": {
+      "title": "A Legacy of Living",
+      "description": "Every element has been considered. From the championship golf course to the private concierge, Cinq Royal offers a lifestyle reserved for the discerning few."
+    },
+    "roles": {
+      "title": "Begin Your Journey",
+      "buyer": {
+        "title": "Prospective Buyer",
+        "description": "Explore our collection of 18 exceptional residences and begin your journey to membership.",
+        "cta": "Register as Buyer"
+      },
+      "agent": {
+        "title": "Trusted Agent",
+        "description": "Join our exclusive referral network and earn commissions for qualified introductions.",
+        "cta": "Register as Agent"
+      }
+    }
+  },
+  "auth": {
+    "register": {
+      "title": "Join Cinq Royal",
+      "step1": {
+        "title": "Select Your Role",
+        "description": "How would you like to join the Cinq Royal community?"
+      },
+      "step2": {
+        "title": "Your Profile",
+        "description": "Tell us about yourself",
+        "fullName": "Full Name",
+        "fullNamePlaceholder": "Enter your full name",
+        "phone": "Phone Number",
+        "phonePlaceholder": "Enter your phone number",
+        "email": "Email Address",
+        "emailPlaceholder": "Enter your email address",
+        "emailOptional": "(Optional)",
+        "referralCode": "Referral Code",
+        "referralCodePlaceholder": "Enter referral code if you have one",
+        "referralCodeOptional": "(Optional)"
+      },
+      "step3": {
+        "title": "Identity Verification",
+        "description": "Upload a copy of your passport for verification",
+        "upload": "Upload Passport",
+        "uploadHint": "PDF, JPG, or PNG. Max 10MB.",
+        "skip": "Skip for now"
+      },
+      "step4": {
+        "title": "Verify Your Phone",
+        "description": "We've sent a verification code to your phone",
+        "otpLabel": "Verification Code",
+        "otpPlaceholder": "Enter 6-digit code",
+        "resend": "Resend Code",
+        "resendIn": "Resend in {seconds}s",
+        "demoHint": "Demo mode: use code 123456"
+      },
+      "step5": {
+        "title": "Welcome to Cinq Royal",
+        "description": "Your Passport Key has been issued",
+        "passportKey": "Your Passport Key",
+        "downloadQr": "Download QR Code",
+        "enterPortal": "Enter the Portal"
+      }
+    },
+    "login": {
+      "title": "Welcome Back",
+      "description": "Enter your registered phone number to access your portal",
+      "phone": "Phone Number",
+      "phonePlaceholder": "Enter your phone number",
+      "submit": "Send Verification Code",
+      "verify": {
+        "title": "Verify Your Identity",
+        "description": "Enter the code sent to your phone"
+      },
+      "noAccount": "Don't have an account?",
+      "register": "Register here"
+    }
+  },
+  "portal": {
+    "nav": {
+      "dashboard": "Dashboard",
+      "residences": "The Collection",
+      "events": "Events",
+      "concierge": "Concierge",
+      "passport": "My Passport",
+      "settings": "Settings"
+    },
+    "dashboard": {
+      "welcome": "Welcome back, {name}",
+      "subtitle": "Your exclusive portal to Cinq Royal",
+      "quickActions": "Quick Actions",
+      "viewResidences": "Explore Residences",
+      "requestViewing": "Request Viewing",
+      "upcomingEvents": "Upcoming Events",
+      "conciergeServices": "Concierge"
+    },
+    "residences": {
+      "title": "The Collection",
+      "subtitle": "18 Stories of Extraordinary Living",
+      "available": "Available",
+      "reserved": "Reserved",
+      "viewStory": "View Story",
+      "requestViewing": "Request Private Viewing",
+      "customize": "Customize Your Residence",
+      "specs": {
+        "bedrooms": "Bedrooms",
+        "bathrooms": "Bathrooms",
+        "area": "Living Area",
+        "sqft": "sq ft"
+      },
+      "story": {
+        "narrative": "The Story",
+        "specifications": "Specifications",
+        "gallery": "Gallery",
+        "floorPlan": "Floor Plan",
+        "location": "Location"
+      },
+      "viewing": {
+        "title": "Request Private Viewing",
+        "date": "Preferred Date",
+        "time": "Preferred Time",
+        "notes": "Additional Notes",
+        "notesPlaceholder": "Any special requirements or preferences...",
+        "submit": "Submit Request",
+        "success": "Your viewing request has been submitted. Our team will confirm shortly."
+      },
+      "customize": {
+        "title": "Personalize Your Residence",
+        "layout": "Layout Options",
+        "lifestyle": "Lifestyle Theme",
+        "materials": "Materials & Finishes",
+        "submit": "Submit Preferences",
+        "themes": {
+          "modern": "Modern Minimalist",
+          "classic": "Timeless Classic",
+          "tropical": "Tropical Luxe",
+          "zen": "Zen Sanctuary"
+        }
+      }
+    },
+    "events": {
+      "title": "Exclusive Events",
+      "subtitle": "Private gatherings for the Cinq Royal community",
+      "upcoming": "Upcoming",
+      "past": "Past Events",
+      "register": "Register",
+      "registered": "Registered",
+      "full": "Fully Booked",
+      "selectSlot": "Select Time Slot",
+      "guests": "Number of Guests",
+      "confirmRegistration": "Confirm Registration"
+    },
+    "concierge": {
+      "title": "Concierge Services",
+      "subtitle": "Bespoke services tailored to your lifestyle",
+      "services": {
+        "golf": { "title": "Golf Concierge", "description": "Tee times, coaching, tournament access" },
+        "dining": { "title": "Private Dining", "description": "Chef's table experiences and event catering" },
+        "travel": { "title": "Travel & Transport", "description": "Airport transfers, private charters" },
+        "wellness": { "title": "Wellness & Spa", "description": "Personal training, spa treatments" },
+        "legal": { "title": "Legal & Advisory", "description": "Property advisory, legal consultation" },
+        "lifestyle": { "title": "Lifestyle Management", "description": "Personal shopping, event planning" }
+      }
+    },
+    "passport": {
+      "title": "My Passport Key",
+      "subtitle": "Your digital membership credential",
+      "keyCode": "Key Code",
+      "issuedDate": "Issued",
+      "member": "Member",
+      "download": "Download QR"
+    },
+    "settings": {
+      "title": "Settings",
+      "profile": "Profile",
+      "language": "Language",
+      "notifications": "Notifications"
+    }
+  },
+  "agent": {
+    "nav": {
+      "dashboard": "Dashboard",
+      "referrals": "Referrals",
+      "commissions": "Commissions",
+      "tier": "Tier Progress",
+      "settings": "Settings"
+    },
+    "dashboard": {
+      "welcome": "Welcome, {name}",
+      "subtitle": "Your Agent Dashboard",
+      "tier": "Current Tier",
+      "totalReferrals": "Total Referrals",
+      "totalEarnings": "Total Earnings",
+      "conversionRate": "Conversion Rate",
+      "recentActivity": "Recent Activity",
+      "quickInvite": "Generate Invite"
+    },
+    "referrals": {
+      "title": "Your Referrals",
+      "subtitle": "Track the status of your introductions",
+      "invite": {
+        "title": "Generate Referral Link",
+        "description": "Share this link with prospective families",
+        "generate": "Generate Link",
+        "copy": "Copy Link",
+        "copied": "Copied!"
+      },
+      "status": {
+        "pending": "Pending",
+        "qualified": "Qualified",
+        "converted": "Converted",
+        "expired": "Expired"
+      }
+    },
+    "commissions": {
+      "title": "Commission History",
+      "subtitle": "Track your earnings and payments",
+      "pending": "Pending",
+      "approved": "Approved",
+      "paid": "Paid",
+      "total": "Total Earned"
+    },
+    "tier": {
+      "title": "Tier Progress",
+      "subtitle": "Advance through our referral tiers",
+      "current": "Current Tier",
+      "nextTier": "Next Tier",
+      "progress": "Progress",
+      "referralsNeeded": "{count} more referrals to next tier",
+      "tiers": {
+        "bronze": { "name": "Bronze", "rate": "2%", "min": "0 referrals" },
+        "silver": { "name": "Silver", "rate": "3%", "min": "3 referrals" },
+        "gold": { "name": "Gold", "rate": "4%", "min": "7 referrals" },
+        "platinum": { "name": "Platinum", "rate": "5%", "min": "12 referrals" }
+      }
+    }
+  },
+  "admin": {
+    "nav": {
+      "dashboard": "Dashboard",
+      "users": "Users",
+      "units": "Units",
+      "availability": "Availability",
+      "events": "Events",
+      "referrals": "Referrals",
+      "commissions": "Commissions",
+      "agents": "Agents",
+      "content": "Content",
+      "reports": "Reports",
+      "audit": "Audit Log",
+      "settings": "Settings"
+    },
+    "dashboard": {
+      "title": "Intelligence Dashboard",
+      "totalUsers": "Total Users",
+      "activeLeads": "Active Leads",
+      "viewingRequests": "Viewing Requests",
+      "unitsAvailable": "Units Available",
+      "recentActivity": "Recent Activity",
+      "weeklyReport": "Weekly Report"
+    }
+  }
+}
